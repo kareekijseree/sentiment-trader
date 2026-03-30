@@ -1,0 +1,43 @@
+# Environment
+.env
+.env.local
+
+# Database
+*.db
+
+# Data files (generated at runtime)
+costs.jsonl
+jobs.jsonl
+schedule.json
+symbols.json
+knowledge/
+knowledge_backup_*
+knowledge*.md
+knowledge_archive/
+screenshots/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Node
+node_modules/
+dist/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code local settings
+.claude/
