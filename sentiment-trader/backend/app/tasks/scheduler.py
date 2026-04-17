@@ -650,12 +650,38 @@ def _parse_cron(expr: str) -> dict:
     return kwargs
 
 
+async def agent_analysis_job():
+    """Periodic job: run analysis loop for all active agent symbols."""
+    entry = _job_start("agent_analysis")
+    try:
+        from app.agent_trader.analysis_loop import run_analysis_loop
+        await run_analysis_loop()
+        _job_end(entry, "success")
+    except Exception as e:
+        _job_end(entry, "error", str(e))
+        logger.error("Agent analysis job failed: %s", e)
+
+
+async def agent_execution_job():
+    """Periodic job: run execution loop for all active agent symbols."""
+    entry = _job_start("agent_execution")
+    try:
+        from app.agent_trader.execution_loop import run_execution_loop
+        await run_execution_loop()
+        _job_end(entry, "success")
+    except Exception as e:
+        _job_end(entry, "error", str(e))
+        logger.error("Agent execution job failed: %s", e)
+
+
 JOB_FUNCTIONS = {
     "scrape": scheduled_scrape,
     "rec_short": generate_short_recommendation,
     "rec_medium": generate_medium_recommendation,
     "rec_long": generate_long_recommendation,
     "knowledge_consolidation": daily_knowledge_consolidation,
+    "agent_analysis": agent_analysis_job,
+    "agent_execution": agent_execution_job,
 }
 
 
@@ -679,12 +705,20 @@ def apply_schedules():
             if existing:
                 scheduler.remove_job(job_id)
 
+            # Allow execution job to coalesce missed runs but never overlap
+            extra_kwargs = {}
+            if job_id == "agent_execution":
+                extra_kwargs["misfire_grace_time"] = 120  # 2 min grace
+                extra_kwargs["max_instances"] = 1
+                extra_kwargs["coalesce"] = True
+
             scheduler.add_job(
                 func,
                 "cron",
                 id=job_id,
                 replace_existing=True,
                 **cron_kwargs,
+                **extra_kwargs,
             )
             logger.info(f"  Job '{job_id}' scheduled: {cron_expr}")
         except Exception as e:
@@ -722,6 +756,10 @@ def start_scheduler():
 
     # Apply cron schedules from schedule.json
     schedules = apply_schedules()
+
+    # Agent trader cron jobs
+    if settings.agent_trader_enabled:
+        logger.info("Agent trader enabled — registering cron jobs")
 
     scheduler.start()
     logger.info(f"Scheduler started with cron schedules: {schedules}")
